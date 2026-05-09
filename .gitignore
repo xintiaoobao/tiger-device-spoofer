@@ -86,9 +86,8 @@ logs/
 tmp/
 temp/
 
-# --- Kiro / workspace metadata ---
-.kiro/tasks/
-.kiro/cache/
+# --- Workspace / editor metadata ---
+.kiro/
 
 # --- OS files ---
 Desktop.ini
