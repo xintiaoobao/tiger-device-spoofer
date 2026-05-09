@@ -1,0 +1,40 @@
+[package]
+name = "tigerdk"
+version = "0.1.0"
+edition = "2021"
+authors = ["Tiger Team"]
+description = "Tiger Device Spoofer Plugin Developer SDK - Write WASM plugins for Tiger"
+license = "MIT"
+readme = "README.md"
+keywords = ["wasm", "plugin", "sdk", "tiger", "device-spoofer"]
+categories = ["wasm", "development-tools"]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# cdylib: for compiling plugins to .wasm
+# rlib: for use as a regular Rust dependency during development
+
+[dependencies]
+# No dependencies - this is a #![no_std] crate that only declares
+# host function imports and provides helper types/macros.
+# Plugins link against this to get the Tiger ABI declarations.
+
+[dev-dependencies]
+# For testing the SDK itself (not needed by plugin authors)
+
+[features]
+default = []
+# Enable std support for testing/development (plugins should NOT use this)
+std = []
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+# Target configuration for WASM compilation
+# Plugin authors should compile with:
+#   cargo build --target wasm32-unknown-unknown --release

@@ -1,0 +1,147 @@
+{
+  "@@locale": "en",
+  "appTitle": "Tiger",
+  "@appTitle": {
+    "description": "The application title"
+  },
+  "home": "Home",
+  "@home": {
+    "description": "Home navigation label"
+  },
+  "profiles": "Profiles",
+  "@profiles": {
+    "description": "Profile management page title"
+  },
+  "deviceMask": "Device Mask",
+  "@deviceMask": {
+    "description": "Device spoofing page title"
+  },
+  "simMask": "SIM Mask",
+  "@simMask": {
+    "description": "SIM card spoofing page title"
+  },
+  "locationMask": "Location",
+  "@locationMask": {
+    "description": "Location spoofing page title"
+  },
+  "appHide": "App Hide",
+  "@appHide": {
+    "description": "Application hiding page title"
+  },
+  "netProxy": "Network",
+  "@netProxy": {
+    "description": "Network proxy page title"
+  },
+  "plugins": "Plugins",
+  "@plugins": {
+    "description": "WASM plugin management page title"
+  },
+  "schedule": "Schedule",
+  "@schedule": {
+    "description": "Automation schedule page title"
+  },
+  "hookTracer": "Hook Tracer",
+  "@hookTracer": {
+    "description": "Hook call tracer page title"
+  },
+  "settings": "Settings",
+  "@settings": {
+    "description": "Settings page title"
+  },
+  "diagnostics": "Diagnostics",
+  "@diagnostics": {
+    "description": "System diagnostics page title"
+  },
+  "activeProfile": "Active Profile",
+  "@activeProfile": {
+    "description": "Label for the currently active profile"
+  },
+  "noActiveProfile": "No active profile",
+  "@noActiveProfile": {
+    "description": "Shown when no profile is activated"
+  },
+  "createProfile": "Create Profile",
+  "@createProfile": {
+    "description": "Button to create a new profile"
+  },
+  "editProfile": "Edit Profile",
+  "@editProfile": {
+    "description": "Button to edit a profile"
+  },
+  "deleteProfile": "Delete Profile",
+  "@deleteProfile": {
+    "description": "Button to delete a profile"
+  },
+  "duplicateProfile": "Duplicate",
+  "@duplicateProfile": {
+    "description": "Button to duplicate a profile"
+  },
+  "exportProfile": "Export",
+  "@exportProfile": {
+    "description": "Button to export a profile"
+  },
+  "importProfile": "Import",
+  "@importProfile": {
+    "description": "Button to import a profile"
+  },
+  "activate": "Activate",
+  "@activate": {
+    "description": "Button to activate a profile"
+  },
+  "deactivate": "Deactivate",
+  "@deactivate": {
+    "description": "Button to deactivate a profile"
+  },
+  "generateFingerprint": "Generate Fingerprint",
+  "@generateFingerprint": {
+    "description": "Button to generate a new device fingerprint"
+  },
+  "naturalScore": "Natural Score",
+  "@naturalScore": {
+    "description": "AI validator naturalness score label"
+  },
+  "rootStatus": "Root Status",
+  "@rootStatus": {
+    "description": "Root framework detection status"
+  },
+  "tigerdStatus": "Daemon Status",
+  "@tigerdStatus": {
+    "description": "tigerd daemon status label"
+  },
+  "running": "Running",
+  "@running": {
+    "description": "Status indicator for running state"
+  },
+  "stopped": "Stopped",
+  "@stopped": {
+    "description": "Status indicator for stopped state"
+  },
+  "error": "Error",
+  "@error": {
+    "description": "Generic error label"
+  },
+  "success": "Success",
+  "@success": {
+    "description": "Generic success label"
+  },
+  "cancel": "Cancel",
+  "@cancel": {
+    "description": "Cancel button label"
+  },
+  "confirm": "Confirm",
+  "@confirm": {
+    "description": "Confirm button label"
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Save button label"
+  },
+  "cryptoModeInternational": "International (AES-256-GCM)",
+  "@cryptoModeInternational": {
+    "description": "International crypto mode label"
+  },
+  "cryptoModeChinese": "Chinese (SM4-GCM)",
+  "@cryptoModeChinese": {
+    "description": "Chinese national crypto mode label"
+  }
+}

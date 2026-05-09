@@ -1,0 +1,75 @@
+[package]
+name = "libtiger_core"
+version = "0.1.0"
+edition = "2021"
+authors = ["Tiger Team"]
+description = "Core native library for Tiger Device Spoofer - fingerprint generation, cryptography, WASM plugin engine, AI validation, and device database"
+
+[lib]
+name = "tiger_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Compile-time string encryption
+tiger_obfstr = { path = "../tiger_obfstr" }
+tiger_secure_string = { path = "../tiger_secure_string" }
+
+# JNI bridge for Android/Kotlin interop
+jni = { version = "0.21", features = ["invocation"] }
+
+# Cryptography - International
+aes-gcm = "0.10"
+chacha20 = "0.9"
+hkdf = "0.12"
+hmac = "0.12"
+sha2 = "0.10"
+ed25519-dalek = { version = "2.1", features = ["rand_core"] }
+argon2 = "0.5"
+ring = "0.17"
+
+# Cryptography - Chinese National Standard (国密)
+smcrypto = "0.3"
+sm4 = "0.5"          # RustCrypto SM4 block cipher (implements cipher::BlockCipher trait, compatible with aes-gcm GCM construction)
+
+# WASM Plugin Engine
+wasmtime = { version = "19.0", default-features = false, features = ["cranelift", "runtime"] }
+
+# AI/ML - ONNX Runtime
+ort = { version = "2.0", default-features = false, features = ["ndarray"] }
+
+# Database
+rusqlite = { version = "0.31", features = ["bundled", "fts5"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# System / Low-level
+libc = "0.2"
+crc32fast = "1.4"
+
+# Utilities
+rand = "0.8"
+chrono = { version = "0.4", features = ["serde"] }
+hex = "0.4"
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+[dev-dependencies]
+# Property-based testing
+proptest = "1.4"
+
+# Standard testing utilities
+tempfile = "3.10"
+
+# WAT (WebAssembly Text) to WASM compilation for tests
+wat = "1.0"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

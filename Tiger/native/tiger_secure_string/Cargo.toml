@@ -1,0 +1,9 @@
+[package]
+name = "tiger_secure_string"
+version = "0.1.0"
+edition = "2021"
+authors = ["Tiger Team"]
+description = "SecureString wrapper that zeros memory on drop - companion to tiger_obfstr"
+
+[dependencies]
+# No external dependencies - minimal footprint for security-critical code

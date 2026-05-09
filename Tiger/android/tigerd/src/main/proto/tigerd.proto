@@ -1,0 +1,609 @@
+syntax = "proto3";
+
+package com.tiger.tigerd;
+
+option java_package = "com.tiger.tigerd.proto";
+option java_multiple_files = true;
+option java_outer_classname = "TigerdProto";
+
+// ============================================================================
+// Command Type Enum
+// ============================================================================
+
+enum CmdType {
+  CMD_TYPE_UNSPECIFIED = 0;
+
+  // iptables proxy rules (per-UID)
+  IPTABLES_ADD = 1;
+  IPTABLES_DEL = 2;
+
+  // eBPF traffic monitoring
+  EBPF_LOAD = 10;
+  EBPF_UNLOAD = 11;
+  EBPF_GET_STATS = 12;
+
+  // File system operations
+  FS_COPY = 20;
+  FS_DELETE = 21;
+  FS_BIND_MOUNT = 22;
+
+  // Display control (wm commands)
+  WM_SIZE = 30;
+  WM_DENSITY = 31;
+  WM_RESET = 32;
+
+  // Legacy VPN
+  VPN_START = 40;
+  VPN_STOP = 41;
+
+  // Mock data cleaning
+  MOCK_CLEAN_CONTACTS = 50;
+  MOCK_CLEAN_SMS = 51;
+  MOCK_CLEAN_CALLS = 52;
+  MOCK_BACKUP = 53;
+
+  // Generic root command execution
+  EXEC_SU = 100;
+
+  // Network traffic recording (Requirement 29.1 - 29.5)
+  RECORD_START = 110;
+  RECORD_STOP = 111;
+  RECORD_STATUS = 112;
+
+  // Tiger 2.0: Process management (ipt2socks and other managed processes)
+  PROCESS_CMD = 120;
+
+  // Tiger 2.0: Proxy health check
+  PROXY_STATUS = 121;
+
+  // Tiger 2.0: Certificate installation v2 (APEX support for Android 14+)
+  CERT_CMD_V2 = 130;
+}
+
+// ============================================================================
+// Top-Level Command & Response
+// ============================================================================
+
+// TigerdCommand is the top-level message sent from TigerdClient to tigerd daemon.
+// Uses oneof to carry the specific request payload for each command type.
+message TigerdCommand {
+  CmdType type = 1;
+
+  oneof request {
+    IptablesAddRequest iptables_add = 10;
+    IptablesDelRequest iptables_del = 11;
+    EbpfLoadRequest ebpf_load = 20;
+    EbpfUnloadRequest ebpf_unload = 21;
+    EbpfGetStatsRequest ebpf_get_stats = 22;
+    FsCopyRequest fs_copy = 30;
+    FsDeleteRequest fs_delete = 31;
+    FsBindMountRequest fs_bind_mount = 32;
+    WmSizeRequest wm_size = 40;
+    WmDensityRequest wm_density = 41;
+    WmResetRequest wm_reset = 42;
+    VpnStartRequest vpn_start = 50;
+    VpnStopRequest vpn_stop = 51;
+    MockCleanRequest mock_clean = 60;
+    MockBackupRequest mock_backup = 61;
+    ExecSuRequest exec_su = 100;
+    RecordStartRequest record_start = 110;
+    RecordStopRequest record_stop = 111;
+    RecordStatusRequest record_status = 112;
+    // Tiger 2.0: New command types
+    ProcessCmdRequest process_cmd = 120;
+    ProxyStatusRequest proxy_status = 121;
+    CertCmdV2Request cert_cmd_v2 = 130;
+  }
+}
+
+// TigerdResponse is the unified response from tigerd daemon.
+message TigerdResponse {
+  bool success = 1;
+  string error_msg = 2;
+
+  oneof result {
+    EbpfStatsResult ebpf_stats = 10;
+    ExecSuResult exec_su_result = 11;
+    MockCleanResult mock_clean_result = 12;
+    RecordStatusResult record_status_result = 13;
+    // Tiger 2.0: New response types
+    ProcessStatusResult process_status_result = 14;
+    ProxyStatusResult proxy_status_result = 15;
+    CertCmdV2Result cert_cmd_v2_result = 16;
+  }
+}
+
+// ============================================================================
+// iptables Proxy Rules (Requirement 7.1 - 7.6, 7.9)
+// ============================================================================
+
+enum ProxyType {
+  PROXY_TYPE_UNSPECIFIED = 0;
+  PROXY_SOCKS5 = 1;
+  PROXY_HTTP = 2;
+  PROXY_HTTPS = 3;
+}
+
+message IptablesAddRequest {
+  // Target application UID
+  int32 uid = 1;
+  // Proxy server host
+  string proxy_host = 2;
+  // Proxy server port
+  int32 proxy_port = 3;
+  // Proxy type (SOCKS5, HTTP, HTTPS)
+  ProxyType proxy_type = 4;
+  // Custom DNS server address (optional, for DNS redirect)
+  string dns_server = 5;
+  // Enable fail-closed mode (block traffic if proxy unreachable)
+  bool fail_closed = 6;
+  // Bypass CIDR list (traffic to these destinations skips proxy)
+  repeated string bypass_cidrs = 7;
+  // Proxy chain: ordered list of upstream proxies
+  repeated ProxyChainEntry proxy_chain = 8;
+}
+
+message ProxyChainEntry {
+  string host = 1;
+  int32 port = 2;
+  ProxyType type = 3;
+  // Optional authentication
+  string username = 4;
+  string password = 5;
+}
+
+message IptablesDelRequest {
+  // Target application UID whose rules should be removed
+  int32 uid = 1;
+}
+
+// ============================================================================
+// eBPF Traffic Monitoring (Requirement 7.7)
+// ============================================================================
+
+message EbpfLoadRequest {
+  // Target application UID to monitor
+  int32 uid = 1;
+  // Path to eBPF program object file (optional, uses default if empty)
+  string program_path = 2;
+}
+
+message EbpfUnloadRequest {
+  // Target application UID to stop monitoring
+  int32 uid = 1;
+}
+
+message EbpfGetStatsRequest {
+  // Target application UID to query stats for
+  int32 uid = 1;
+}
+
+message EbpfStatsResult {
+  // Total bytes sent
+  int64 bytes_tx = 1;
+  // Total bytes received
+  int64 bytes_rx = 2;
+  // Total packets sent
+  int64 packets_tx = 3;
+  // Total packets received
+  int64 packets_rx = 4;
+  // Total TCP connections established
+  int64 connections = 5;
+  // Destination address distribution (top N)
+  repeated DestinationStat destinations = 6;
+}
+
+message DestinationStat {
+  // Destination IP address
+  string address = 1;
+  // Port number
+  int32 port = 2;
+  // Bytes transferred to this destination
+  int64 bytes = 3;
+  // Number of connections to this destination
+  int32 connection_count = 4;
+}
+
+// ============================================================================
+// File System Operations (Requirement 23.2, 23.5)
+// ============================================================================
+
+message FsCopyRequest {
+  // Source file path
+  string source = 1;
+  // Destination file path
+  string destination = 2;
+  // File permissions (octal string, e.g. "644")
+  string permissions = 3;
+  // Owner (e.g. "root")
+  string owner = 4;
+  // Group (e.g. "root")
+  string group = 5;
+  // SELinux context (optional)
+  string selinux_context = 6;
+}
+
+message FsDeleteRequest {
+  // Path to delete
+  string path = 1;
+  // Recursive delete
+  bool recursive = 2;
+}
+
+message FsBindMountRequest {
+  // Source path (what to mount)
+  string source = 1;
+  // Target path (where to mount)
+  string target = 2;
+  // Read-only mount
+  bool read_only = 3;
+}
+
+// ============================================================================
+// Display Control - wm commands (Requirement 3.4, 3.5)
+// ============================================================================
+
+message WmSizeRequest {
+  // Width in pixels
+  int32 width = 1;
+  // Height in pixels
+  int32 height = 2;
+}
+
+message WmDensityRequest {
+  // Density DPI value
+  int32 dpi = 1;
+}
+
+// Empty message for wm reset (resets both size and density)
+message WmResetRequest {
+  // Reset size
+  bool reset_size = 1;
+  // Reset density
+  bool reset_density = 2;
+}
+
+// ============================================================================
+// Legacy VPN (Requirement 7.8)
+// ============================================================================
+
+enum VpnType {
+  VPN_TYPE_UNSPECIFIED = 0;
+  VPN_PPTP = 1;
+  VPN_L2TP = 2;
+  VPN_L2TP_IPSEC_PSK = 3;
+}
+
+message VpnStartRequest {
+  // VPN server address
+  string server = 1;
+  // VPN type
+  VpnType vpn_type = 2;
+  // Username for authentication
+  string username = 3;
+  // Password for authentication
+  string password = 4;
+  // Pre-shared key (for L2TP-IPSec-PSK)
+  string psk = 5;
+  // DNS servers to use
+  repeated string dns_servers = 6;
+  // Routes to push through VPN
+  repeated string routes = 7;
+}
+
+message VpnStopRequest {
+  // Empty - stops the active VPN connection
+}
+
+// ============================================================================
+// Mock Data Cleaning (Requirement 15.1 - 15.6)
+// ============================================================================
+
+enum MockCleanType {
+  MOCK_CLEAN_TYPE_UNSPECIFIED = 0;
+  CLEAN_CONTACTS = 1;
+  CLEAN_SMS = 2;
+  CLEAN_CALL_LOG = 3;
+}
+
+message MockCleanRequest {
+  // Type of data to clean
+  MockCleanType clean_type = 1;
+  // Whether to backup before cleaning
+  bool backup_first = 2;
+}
+
+message MockBackupRequest {
+  // Type of data to backup
+  MockCleanType backup_type = 1;
+  // Destination directory path (defaults to /sdcard/Tiger/backups/[timestamp]/)
+  string dest_path = 2;
+}
+
+message MockCleanResult {
+  // Number of records deleted
+  int32 records_deleted = 1;
+  // Backup path (if backup was performed)
+  string backup_path = 2;
+  // Per-subtask results
+  repeated SubTaskResult sub_tasks = 3;
+}
+
+message SubTaskResult {
+  string name = 1;
+  bool success = 2;
+  string error_msg = 3;
+  int32 records_affected = 4;
+}
+
+// ============================================================================
+// Generic Root Command Execution
+// ============================================================================
+
+message ExecSuRequest {
+  // Shell command to execute as root
+  string command = 1;
+  // Working directory (optional)
+  string working_dir = 2;
+  // Environment variables (optional)
+  map<string, string> env = 3;
+  // Timeout in milliseconds (0 = no timeout)
+  int32 timeout_ms = 4;
+}
+
+message ExecSuResult {
+  // Exit code of the command
+  int32 exit_code = 1;
+  // Standard output
+  string stdout = 2;
+  // Standard error
+  string stderr = 3;
+}
+
+// ============================================================================
+// Network Traffic Recording & Replay (Requirement 29.1 - 29.5)
+// ============================================================================
+
+message RecordStartRequest {
+  // Target application UID to record traffic for
+  int32 uid = 1;
+  // Target application package name
+  string target_pkg = 2;
+  // Local MITM proxy port to listen on (default: 8899)
+  int32 proxy_port = 3;
+  // Whether to enable HTTPS interception (requires user CA cert installed)
+  bool intercept_https = 4;
+  // URL filter patterns (regex). Empty = record all.
+  repeated string url_filters = 5;
+}
+
+message RecordStopRequest {
+  // Target application UID to stop recording for
+  int32 uid = 1;
+}
+
+message RecordStatusRequest {
+  // Target application UID to query status for (0 = all)
+  int32 uid = 1;
+}
+
+message RecordStatusResult {
+  // Whether recording is currently active
+  bool is_recording = 1;
+  // Target UID being recorded
+  int32 uid = 2;
+  // Target package name
+  string target_pkg = 3;
+  // Number of requests captured so far
+  int32 captured_count = 4;
+  // Recording start timestamp (epoch millis)
+  int64 started_at = 5;
+  // Local proxy port in use
+  int32 proxy_port = 6;
+}
+
+// A single captured HTTP request/response pair (used internally and for export)
+message CapturedHttpEntry {
+  // Unique entry ID
+  string id = 1;
+  // Target package name
+  string target_pkg = 2;
+  // Request URL
+  string url = 3;
+  // HTTP method (GET, POST, PUT, DELETE, etc.)
+  string method = 4;
+  // Request headers (key: value pairs)
+  map<string, string> request_headers = 5;
+  // Request body (may be sanitized with placeholders)
+  string request_body = 6;
+  // Response HTTP status code
+  int32 response_status = 7;
+  // Response headers
+  map<string, string> response_headers = 8;
+  // Response body (may be sanitized with placeholders)
+  string response_body = 9;
+  // Timestamp when captured (epoch millis)
+  int64 captured_at = 10;
+  // Response latency in milliseconds
+  int32 latency_ms = 11;
+  // Content-Type of the response
+  string content_type = 12;
+}
+
+
+// ============================================================================
+// Tiger 2.0: Process Management (Requirements 13.4)
+// ============================================================================
+
+// ProcessCmdRequest — Manage lifecycle of child processes (ipt2socks, etc.)
+// Replaces ad-hoc EXEC_SU usage for long-running managed processes.
+message ProcessCmdRequest {
+  // Action to perform on the process
+  enum Action {
+    PROCESS_ACTION_UNSPECIFIED = 0;
+    START = 1;
+    STOP = 2;
+    STATUS = 3;
+  }
+  Action action = 1;
+
+  // Absolute path to the binary to manage
+  string binary_path = 2;
+
+  // Command-line arguments for the process (used with START)
+  repeated string args = 3;
+
+  // UID to run the process as (0 = root, used with START)
+  int32 uid = 4;
+
+  // Working directory for the process (used with START, optional)
+  string working_dir = 5;
+
+  // Process identifier name for tracking (e.g., "ipt2socks", "mitm_proxy")
+  // Used to identify the process for STOP and STATUS operations
+  string process_name = 6;
+
+  // Environment variables (used with START, optional)
+  map<string, string> env = 7;
+}
+
+// ProcessStatusResult — Response for PROCESS_CMD STATUS action
+message ProcessStatusResult {
+  // Whether the process is currently running
+  bool running = 1;
+
+  // Process ID (0 if not running)
+  int32 pid = 2;
+
+  // Uptime in seconds (0 if not running)
+  int64 uptime_seconds = 3;
+
+  // Process name identifier
+  string process_name = 4;
+
+  // Memory usage in bytes (RSS)
+  int64 memory_bytes = 5;
+}
+
+// ============================================================================
+// Tiger 2.0: Proxy Health Check (Requirements 13.7)
+// ============================================================================
+
+// ProxyStatusRequest — Check reachability and latency of an upstream proxy
+message ProxyStatusRequest {
+  // Proxy server host to check
+  string proxy_host = 1;
+
+  // Proxy server port to check
+  int32 proxy_port = 2;
+
+  // Timeout for the health check in milliseconds (default: 5000)
+  int32 timeout_ms = 3;
+
+  // Proxy type to use for the check
+  ProxyType proxy_type = 4;
+
+  // Optional authentication credentials for the check
+  string username = 5;
+  string password = 6;
+}
+
+// ProxyStatusResult — Response for PROXY_STATUS command
+message ProxyStatusResult {
+  // Whether the proxy is reachable
+  bool reachable = 1;
+
+  // Round-trip latency in milliseconds (-1 if unreachable)
+  int32 latency_ms = 2;
+
+  // Error description if unreachable
+  string error = 3;
+
+  // Proxy protocol version detected (e.g., "SOCKS5", "HTTP/1.1")
+  string protocol_version = 4;
+
+  // Whether authentication succeeded (if credentials were provided)
+  bool auth_ok = 5;
+}
+
+// ============================================================================
+// Tiger 2.0: Certificate Installation V2 — APEX Support (Requirements 4.2, 4.3)
+// ============================================================================
+
+// CertCmdV2Request — Enhanced certificate management with Android 14+ APEX support
+// Extends the original FS_COPY-based approach with dedicated cert operations.
+message CertCmdV2Request {
+  // Action to perform
+  enum Action {
+    CERT_ACTION_UNSPECIFIED = 0;
+    INSTALL = 1;
+    UNINSTALL = 2;
+    LIST = 3;
+    VERIFY = 4;
+  }
+  Action action = 1;
+
+  // Raw certificate data (DER or PEM encoded, used with INSTALL)
+  bytes cert_data = 2;
+
+  // Pre-computed OpenSSL subject hash filename (e.g., "a1b2c3d4.0")
+  string cert_hash = 3;
+
+  // Whether to use root framework module overlay method
+  // (true = Magisk/KSU/APatch module, false = direct mount/copy)
+  bool use_module_method = 4;
+
+  // Target Android SDK version (determines installation path strategy)
+  // SDK 34+ uses APEX path, SDK 24-33 uses /system/etc/security/cacerts/
+  int32 android_sdk_version = 5;
+
+  // APEX certificate directory path for Android 14+
+  // Default: /apex/com.android.conscrypt/cacerts/
+  string apex_cert_path = 6;
+
+  // Root framework type for selecting installation method
+  // Values: "magisk", "ksu", "kpatch", "apatch"
+  string framework_type = 7;
+
+  // SELinux context to apply to the installed certificate file
+  string selinux_context = 8;
+
+  // Module ID for framework module overlay (auto-generated if empty)
+  string module_id = 9;
+}
+
+// CertCmdV2Result — Response for CERT_CMD_V2 command
+message CertCmdV2Result {
+  // Installed certificate hash filename
+  string cert_hash = 1;
+
+  // Full path where the certificate was installed
+  string installed_path = 2;
+
+  // Installation method used (e.g., "module_overlay", "direct_mount", "bind_mount")
+  string install_method = 3;
+
+  // List of installed certificates (for LIST action)
+  repeated InstalledCertInfo installed_certs = 4;
+
+  // Verification result (for VERIFY action)
+  bool verified = 5;
+}
+
+// InstalledCertInfo — Information about an installed certificate
+message InstalledCertInfo {
+  // Certificate hash filename (e.g., "a1b2c3d4.0")
+  string cert_hash = 1;
+
+  // Full path to the installed certificate
+  string path = 2;
+
+  // Certificate subject (CN or full subject string)
+  string subject = 3;
+
+  // Installation method used
+  string install_method = 4;
+
+  // Whether the cert is currently active in the trust store
+  bool active = 5;
+}

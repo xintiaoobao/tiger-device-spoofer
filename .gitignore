@@ -1,0 +1,103 @@
+# ============================================================================
+# Tiger Device Spoofer — .gitignore
+# ============================================================================
+
+# --- Competitor / third-party binaries (excluded from public repo) ---
+*.apk
+apktool_out/
+competitor/
+
+# --- Secrets & local config ---
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+secrets/
+credentials/
+
+# --- Android / Gradle ---
+.gradle/
+build/
+*/build/
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+proguard/
+release/
+app/release/
+
+# --- Flutter / Dart ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+flutter_*.png
+linked_*.ds
+unlinked.ds
+unlinked_spec.ds
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.fvm/
+pubspec.lock
+
+# --- Rust / Cargo ---
+target/
+Cargo.lock.orig
+**/*.rs.bk
+*.pdb
+
+# --- Native build artifacts ---
+*.o
+*.a
+*.obj
+*.so
+*.dylib
+*.dll
+!**/libs/arm64-v8a/libz9_sec.so
+!**/libs/arm64-v8a/libBugly_Native.so
+
+# --- IDE & editor ---
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# --- Logs & temp ---
+*.log
+logs/
+tmp/
+temp/
+
+# --- Kiro / workspace metadata ---
+.kiro/tasks/
+.kiro/cache/
+
+# --- OS files ---
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# --- Additional decompiled / reversed content (excluded from public repo) ---
+decompiled/
+reversed/
+sources/
+*.dex
+*.smali

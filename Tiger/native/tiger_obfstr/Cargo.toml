@@ -1,0 +1,18 @@
+[package]
+name = "tiger_obfstr"
+version = "0.1.0"
+edition = "2021"
+authors = ["Tiger Team"]
+description = "Compile-time XOR string encryption procedural macro for Tiger Device Spoofer"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+syn = { version = "2.0", features = ["full"] }
+quote = "1.0"
+proc-macro2 = "1.0"
+rand = "0.8"
+
+[dev-dependencies]
+tiger_secure_string = { path = "../tiger_secure_string" }

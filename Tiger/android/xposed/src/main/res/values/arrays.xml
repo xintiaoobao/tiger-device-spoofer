@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Xposed module scope: hook all apps by default, filtered at runtime -->
+    <string-array name="xposed_scope">
+        <!-- Dynamically scoped at runtime via per-app rules -->
+    </string-array>
+</resources>
