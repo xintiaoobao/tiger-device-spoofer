@@ -496,6 +496,73 @@ object ConfigBridge {
         val perAppRules: Map<String, PerAppConfig> = emptyMap(),
         val whitelistedPackages: List<String> = emptyList(),
         val hookTracerEnabled: Boolean = false,
+
+        // ====================================================================
+        // Tiger–Panda Parity — Profile-global extensions (design.md §4.1)
+        //
+        // Every field below defaults to its OFF / most-conservative value so
+        // that historical profiles that predate this extension deserialize
+        // with these extensions disabled (cross-cutting constraint 7:
+        // "all newly-added configuration fields default to OFF"). Combined
+        // with the Json { ignoreUnknownKeys = true; coerceInputValues = true }
+        // parser configured above, both directions of backward compatibility
+        // are preserved:
+        //
+        //   - old client, new payload: unknown fields are ignored.
+        //   - new client, old payload: missing fields fall back to defaults.
+        //
+        // Enum-like fields (installTimeMode / hideAccessibilityMode /
+        // canvasNoiseBackend) are kept as plain `String` rather than
+        // Kotlin enums, per the explicit decision recorded in design.md §4.1
+        // ("kotlinx.serialization is most forgiving toward string enums —
+        // unknown values are accepted by the parser and validated by the
+        // consuming module at use time, rather than aborting deserialization
+        // of the whole payload"). Valid values are documented per field.
+        // ====================================================================
+
+        // --- Requirement 5: TLS JA3 fingerprint spoofing -------------------
+        /** Whether TLS JA3 fingerprint spoofing is globally enabled. */
+        val tlsJa3Enabled: Boolean = false,
+        /** Identifier of the preset JA3 profile to apply. Empty string
+         *  means "no profile selected" and is interpreted as disabled even
+         *  when [tlsJa3Enabled] is true. */
+        val tlsJa3Profile: String = "",
+
+        // --- Requirement 6: Per-profile deterministic Canvas noise --------
+        /** Whether Canvas fingerprint noise injection is globally enabled. */
+        val canvasNoiseEnabled: Boolean = false,
+        /** Noise backend. Valid values: "js_xorshift" (WebView JS shim),
+         *  "rust_xoshiro" (native xoshiro256++ via libtiger_core). */
+        val canvasNoiseBackend: String = "js_xorshift",
+
+        // --- Requirement 7: Install time offset spoofing ------------------
+        /** Whether install-time (firstInstallTime / lastUpdateTime)
+         *  spoofing is globally enabled. */
+        val installTimeEnabled: Boolean = false,
+        /** Spoofing mode. Valid values: "offset" (add [installTimeOffset]
+         *  seconds to real timestamps), "absolute" (replace
+         *  firstInstallTime with [installTimeAbsolute] millis). */
+        val installTimeMode: String = "offset",
+        /** Signed offset in SECONDS applied when [installTimeMode] == "offset".
+         *  Negative values make the install appear older. */
+        val installTimeOffset: Long = 0L,
+        /** Absolute Unix timestamp in MILLISECONDS used when
+         *  [installTimeMode] == "absolute". */
+        val installTimeAbsolute: Long = 0L,
+
+        // --- Requirement 8: Accessibility service list hiding -------------
+        /** Whether Accessibility service list hiding is globally enabled. */
+        val hideAccessibilityEnabled: Boolean = false,
+        /** Hiding scope. Valid values:
+         *  "enabled_only" — only enabled services list is cleared,
+         *  "all" — both enabled and installed services lists are cleared. */
+        val hideAccessibilityMode: String = "enabled_only",
+
+        // --- Requirement 9: Skip lockscreen -------------------------------
+        /** Whether the "skip lockscreen" KeyguardManager override is
+         *  globally enabled. Per-app override is
+         *  [PerAppConfig.skipLockscreenEnabledOverride]. */
+        val skipLockscreenEnabled: Boolean = false,
     ) {
         /**
          * Check if a package is whitelisted (excluded from all hooks).
@@ -536,6 +603,73 @@ object ConfigBridge {
         val localeOverrideJson: String = "",
         val deviceOverrideJson: String = "",
         val isWhitelisted: Boolean = false,
+
+        // ====================================================================
+        // Tiger–Panda Parity — Per-app extensions (design.md §4.2)
+        //
+        // Naming convention (design.md §4.2):
+        //   - `Override` suffix (Boolean?)  → per-app override of a global
+        //     switch. `null` = inherit global; non-null = force enable/disable.
+        //   - `Enabled`  suffix (Boolean)   → per-app independent toggle,
+        //     default `true` so the Profile-global switch decides overall
+        //     semantics (cross-cutting 7: behavior is OFF by default is
+        //     enforced at the global level; per-app `Enabled` merely gates
+        //     whether this app participates when the global switch is on).
+        //   - `Value`    suffix (Boolean)   → per-app spoofed return value
+        //     (Req 9: KeyguardManager.isKeyguardSecure / isDeviceSecure).
+        //
+        // All merging must remain `perApp?.<field> ?: config.<field>` or
+        // `override ?: global` (cross-cutting constraint 3) — do NOT
+        // introduce a new merging mechanism.
+        // ====================================================================
+
+        // --- Requirement 1: AppHide HMA ------------------------------------
+        /** Per-app override of the Profile-global `hiddenApps` list.
+         *  `null` = inherit global; non-null replaces global entirely. */
+        val hiddenPackagesOverride: List<String>? = null,
+
+        // --- Requirement 2: LockscreenSpoof --------------------------------
+        /** Per-app master switch for [com.tiger.xposed.hooks.LockscreenSpoofHook].
+         *  Defaults to `true` so that [lockscreenSpoofMode] alone decides
+         *  whether any Hook is actually applied (mode == "off" → no-op). */
+        val lockscreenEnabled: Boolean = true,
+        /** Spoofing mode. Valid values: "off" (no spoofing),
+         *  "secure" (device appears locked with a secure credential),
+         *  "insecure" (device appears unlocked / no credential). */
+        val lockscreenSpoofMode: String = "off",
+
+        // --- Requirement 5: TLS JA3 ----------------------------------------
+        /** Per-app override of global `tlsJa3Enabled`.
+         *  `null` = inherit global; `true`/`false` = force enable/disable. */
+        val tlsJa3EnabledOverride: Boolean? = null,
+
+        // --- Requirement 7: Install time ----------------------------------
+        /** Per-app master switch for install-time spoofing.
+         *  Defaults to `true`; the Profile-global `installTimeEnabled`
+         *  decides overall semantics (cross-cutting 7). */
+        val installTimeEnabled: Boolean = true,
+        /** Packages for which install-time spoofing should be applied when
+         *  queried FROM this app. Empty list = applies to all packages
+         *  queried by this app (Req 7 AC 6). */
+        val installTimeTargetPackages: List<String> = emptyList(),
+
+        // --- Requirement 8: Accessibility hide -----------------------------
+        /** Per-app master switch for [com.tiger.xposed.hooks.A11yHideHook]. */
+        val a11yEnabled: Boolean = true,
+        /** Per-app override of global `hideAccessibilityEnabled`. */
+        val hideAccessibilityEnabledOverride: Boolean? = null,
+
+        // --- Requirement 9: Skip lockscreen --------------------------------
+        /** Per-app override of global `skipLockscreenEnabled`. */
+        val skipLockscreenEnabledOverride: Boolean? = null,
+        /** Spoofed return value for `KeyguardManager.isKeyguardSecure()`
+         *  when [lockscreenSpoofMode] == "off" and the skip-lockscreen
+         *  logic decides to override. Default `true` models the
+         *  "has credential but lockscreen is skipped" scenario. */
+        val isKeyguardSecureValue: Boolean = true,
+        /** Spoofed return value for `KeyguardManager.isDeviceSecure()`
+         *  under the same conditions as [isKeyguardSecureValue]. */
+        val isDeviceSecureValue: Boolean = true,
     )
 
     // ========================================================================

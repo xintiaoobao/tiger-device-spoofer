@@ -50,6 +50,28 @@ dependencies {
     implementation(project(":tigerd"))
 
     // ========================================================================
+    // HMA (Hide-My-Applist) — Req 1 Application Hiding
+    // ========================================================================
+    // Pinned to V3.6.1 (commit bd5466b37bae15e3ea2a66694e7624ce3d33479d) under
+    // GPL-3.0, as Git submodule at
+    // `third_party/hidemyapplist` (relative to this :xposed module). Tiger
+    // itself is GPL-3.0 (see Tiger/LICENSE) which keeps the linkage
+    // license-compatible.
+    //
+    // The Gradle project coordinate is `:hidemyapplist` — mapped by
+    // Tiger/android/settings.gradle.kts to HMA's `:xposed` subproject. The
+    // include is currently commented out there because HMA's build has
+    // non-trivial prerequisites (see BUILD-NOTES.md in the submodule dir):
+    //   - depends on HMA's own :common subproject (Tiger must also include it)
+    //   - uses HMA's gradle/libs.versions.toml catalog + JVM 21 toolchain
+    //   - reads local.properties at configuration time
+    //   - xposed/build.gradle.kts generates a Magic.java from the signingConfig
+    // Task 3.4 (HmaBridge) will activate this coordinate after selecting the
+    // integration strategy (composite build vs. filter-core source-copy).
+    //
+    // implementation(project(":hidemyapplist"))
+
+    // ========================================================================
     // Test Dependencies
     // ========================================================================
 

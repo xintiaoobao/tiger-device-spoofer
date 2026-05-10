@@ -162,4 +162,21 @@ object RustBridge {
      * @return true if signature verified and update applied successfully
      */
     external fun updateDeviceDb(deltaBytes: ByteArray, signature: ByteArray): Boolean
+
+    // ========================================================================
+    // Canvas Noise (Requirement 6.10 — Tiger-Panda-Parity)
+    // ========================================================================
+
+    /**
+     * Apply per-profile deterministic Canvas noise to a raw pixel buffer.
+     *
+     * Delegates to the native `tiger_canvas_apply_noise` function (Req 6 FFI).
+     * The Rust side reinterprets `seed: Long` as `u64` bit-for-bit.
+     *
+     * @param seed 64-bit profile seed
+     * @param pixels RGBA pixel buffer (length must be multiple of 4)
+     * @return mutated buffer (noise applied in-place and returned by value;
+     *   length == input length on success, or an empty byte array on invalid args)
+     */
+    external fun canvasApplyNoise(seed: Long, pixels: ByteArray): ByteArray
 }

@@ -22,6 +22,7 @@ pub mod cloud;
 pub mod random_data;
 pub mod security;
 pub mod risk_scoring;
+pub mod canvas_noise;
 
 /// Re-export core traits for convenient access
 pub use fingerprint::FingerprintGenerator;

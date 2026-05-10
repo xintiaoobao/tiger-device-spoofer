@@ -599,6 +599,69 @@ pub extern "system" fn Java_com_tiger_mask_native_RustBridge_hmacSha256WithKey(
     vec_to_jbytearray(&mut env, &tag)
 }
 
+// ─── canvasApplyNoise ───────────────────────────────────────────────────────
+
+/// Apply deterministic per-profile xoshiro256++ noise (±3 per R/G/B channel,
+/// A untouched) to an RGBA pixel buffer. Byte-for-byte reproducible for a
+/// given `(seed, input)` pair across runs, processes, and architectures.
+///
+/// # JNI Signature
+/// ```java
+/// public static native byte[] canvasApplyNoise(long seed, byte[] pixels);
+/// ```
+///
+/// # Parameters
+/// - `seed`: 64-bit profile seed (interpreted as `u64` via bit-reinterpretation,
+///   preserving the full 64-bit value regardless of Java's signed `long`).
+/// - `pixels`: RGBA byte array. Length MUST be a non-zero multiple of 4.
+///
+/// # Returns
+/// A new byte array of the same length containing the perturbed pixels, or an
+/// empty byte array if input is empty, malformed (`len % 4 != 0`), or if the
+/// Java array could not be decoded. The Kotlin caller interprets an empty
+/// return as "fallback to identity" (see `WebViewShieldHook` canvas handling).
+///
+/// Never throws a Java exception — Canvas hook paths run inside Skia render
+/// loops where throwing would destabilise the target process.
+///
+/// # References
+/// - Requirements 6.10
+/// - design.md §3.6 (WebViewShieldHook Canvas noise pipeline)
+/// - `canvas_noise::apply_inner` (pure-Rust implementation)
+#[no_mangle]
+pub extern "system" fn Java_com_tiger_mask_native_RustBridge_canvasApplyNoise(
+    mut env: JNIEnv,
+    _class: JClass,
+    seed: jlong,
+    pixels: JByteArray,
+) -> jbyteArray {
+    // Decode input byte array. On decode failure (e.g. null ref), fall back to
+    // an empty array rather than throwing — Canvas pipeline must stay resilient.
+    let mut buf: Vec<u8> = match env.convert_byte_array(&pixels) {
+        Ok(v) => v,
+        Err(_) => return vec_to_jbytearray(&mut env, &[]),
+    };
+
+    // Validate buffer: must be non-empty and RGBA-aligned. Any deviation
+    // signals a malformed call site; return empty and let Kotlin fall back.
+    if buf.is_empty() || buf.len() % 4 != 0 {
+        return vec_to_jbytearray(&mut env, &[]);
+    }
+
+    // `jlong` is i64 by JNI definition; bit-reinterpret to u64 so the full
+    // 64-bit seed value (including the sign bit) reaches the PRNG verbatim.
+    let seed_u64 = seed as u64;
+
+    // SAFETY: `apply_inner` is marked `unsafe` only because it mirrors the C
+    // ABI export's invariants; when invoked with a well-formed `&mut [u8]`
+    // from safe Rust (as here), it exhibits no unsafe behaviour.
+    unsafe {
+        crate::canvas_noise::apply_inner(seed_u64, &mut buf);
+    }
+
+    vec_to_jbytearray(&mut env, &buf)
+}
+
 // ─── Unit Tests ─────────────────────────────────────────────────────────────
 
 #[cfg(test)]

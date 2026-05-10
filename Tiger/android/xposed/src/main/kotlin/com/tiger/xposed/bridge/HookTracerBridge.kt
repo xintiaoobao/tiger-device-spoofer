@@ -415,6 +415,55 @@ object HookTracerBridge {
     }
 
     /**
+     * Record a lightweight named trace event without an associated Xposed
+     * `MethodHookParam` — intended for hook sites that want to log a
+     * domain-level event (e.g. `"skip_lockscreen_dismiss"`, `"tls_ja3"`)
+     * rather than the raw before/after of a hooked method.
+     *
+     * The four trace entries produced by [trace] are tightly coupled to an
+     * active `MethodHookParam` (they read `param.method.declaringClass` /
+     * `param.method.name` / `param.args` to populate the ring-buffer entry
+     * fields). Event-level traces have no such param — they come from a
+     * custom `beforeHookedMethod` body that has already decided *what* to
+     * record. [tracePoint] serialises those ad-hoc events through the
+     * single cheap sink the module already offers: an `XposedBridge.log`
+     * line prefixed `[Tiger.HookTracer.event]` and tagged by event name,
+     * so the Tiger app's existing logcat-side trace viewer can pick the
+     * event up alongside ring-buffer entries.
+     *
+     * Zero-overhead contract (matches the design.md §6.2 intent): when
+     * [isEnabled] returns `false`, the call is a single volatile int read
+     * with no allocation. Payload construction in the caller should still
+     * be wrapped in `if (Main.hookTracerEnabled) { ... }` upstream so even
+     * the map literal is skipped on the disabled path.
+     *
+     * @param event  short event identifier — used as the logcat tag suffix.
+     *   No format is enforced beyond "single token, no spaces"; callers
+     *   use lower_snake_case (e.g. `"skip_lockscreen_dismiss"`).
+     * @param payload key → value pairs folded into a compact
+     *   `k=v,k=v` string. `null` values render as the literal `null`.
+     */
+    fun tracePoint(event: String, payload: Map<String, Any?>) {
+        // Fast path: respect the same enabled flag the ring-buffer writes
+        // are gated on, so toggling the tracer at runtime turns event
+        // traces off at the same moment it stops ring-buffer writes.
+        if (!isEnabled()) return
+
+        // Build a compact "k=v,k=v" tail without using Map.toString (which
+        // produces `{k=v, k=v}` and adds unnecessary whitespace). StringBuilder
+        // keeps this a single allocation per event; acceptable since this
+        // path is already guarded by isEnabled().
+        val sb = StringBuilder(64)
+        var first = true
+        for ((k, v) in payload) {
+            if (!first) sb.append(',')
+            sb.append(k).append('=').append(v?.toString() ?: "null")
+            first = false
+        }
+        XposedBridge.log("[$TAG.event] $event $sb")
+    }
+
+    /**
      * Get the current write position (for diagnostics).
      */
     fun getWritePos(): Int {

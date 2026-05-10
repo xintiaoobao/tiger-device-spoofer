@@ -1,0 +1,3 @@
+[submodule "Tiger/android/xposed/third_party/hidemyapplist"]
+	path = Tiger/android/xposed/third_party/hidemyapplist
+	url = https://github.com/Dr-TSNG/Hide-My-Applist.git

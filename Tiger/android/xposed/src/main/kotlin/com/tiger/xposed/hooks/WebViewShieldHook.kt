@@ -10,6 +10,7 @@ import com.tiger.xposed.bridge.ConfigBridge
 import com.tiger.xposed.bridge.ConfigBridge.WebViewMaskConfig
 import com.tiger.xposed.bridge.ConfigBridge.DisplayMaskConfig
 import com.tiger.xposed.bridge.ConfigBridge.BatteryMaskConfig
+import com.tiger.xposed.util.CanvasNoiseBridge
 import com.tiger.xposed.util.HookHandler
 import com.tiger.xposed.util.HotSwappableHook
 
@@ -59,6 +60,76 @@ object WebViewShieldHook {
         ) {
             log("install: No WebView config for ${lpparam.packageName}, skipping")
             return
+        }
+
+        // ====================================================================
+        // Canvas noise backend selection (Task 11.1 / 11.2 / 11.3, Req 6.1/6.10)
+        //
+        // Task 11.3 — parse the Profile-global `canvas_noise_seed` string (a
+        // decimal u64 produced by Tiger_App's CanvasNoiseSeedDerivation, see
+        // Task 10.1) into a Kotlin Long whose 64 bits match the Rust FFI's
+        // `u64` parameter bit-for-bit. Empty/unparseable values disable the
+        // Rust path and the caller falls back to the existing JS shim.
+        //
+        // Task 11.1 — pick a backend:
+        //   - `config.canvasNoiseBackend == "js_xorshift"` (default) → always
+        //     use the in-page xorshift128 PRNG injected by
+        //     `buildCanvasNoiseScript`. This is the backward-compatible path
+        //     and is the behavior enforced by the design doc (§10.4:
+        //     "provided ≠ forced to use").
+        //   - `config.canvasNoiseBackend == "rust_xoshiro"` AND the seed
+        //     parses → intended to dispatch to
+        //     `CanvasNoiseBridge.apply(seed, pixels)` which wraps the Rust
+        //     `tiger_canvas_apply_noise` FFI.
+        //
+        // Task 11.2 scaffold — the full Rust round-trip requires installing
+        // a `@JavascriptInterface`-annotated object on every `WebView`
+        // instance at runtime so the injected JS can synchronously call
+        // back into Kotlin with `ImageData.data` + seed. Wiring a
+        // JavascriptInterface onto arbitrary WebView instances via Xposed
+        // is non-trivial (`WebView.addJavascriptInterface` must run on the
+        // UI thread of each WebView, and the interface classloader must be
+        // reachable from the WebView's script context). Additionally the
+        // current `CanvasNoiseBridge.apply` placeholder throws
+        // `UnsatisfiedLinkError`, so even if the interface were installed
+        // every call would fall through to the JS backend anyway.
+        //
+        // TODO(tiger-panda-parity Task 11.4): wire a per-WebView
+        //   JavascriptInterface that exposes
+        //   `canvasApplyNoise(seed: Long, pixelsB64: String): String`,
+        //   delegating to `CanvasNoiseBridge.apply` and catching
+        //   `UnsatisfiedLinkError` to fall back to the JS path.
+        //
+        // For this task scope we *log* the backend decision and *retain*
+        // the JS xorshift implementation as the active runtime. A live
+        // reference to `CanvasNoiseBridge` is taken below so the symbol
+        // stays reachable from this class for the future Task 11.4 wiring
+        // and so this hook module participates in the dependency graph
+        // that Task 11.4 will pick up.
+        // ====================================================================
+        val backend = config.canvasNoiseBackend  // "js_xorshift" | "rust_xoshiro"
+        val canvasNoiseSeedLong: Long? = parseCanvasNoiseSeed(webviewConfig.canvasNoiseSeed)
+        val useRustBackend = backend == "rust_xoshiro" && canvasNoiseSeedLong != null
+
+        if (!config.canvasNoiseEnabled) {
+            log("install: Canvas noise disabled (canvasNoiseEnabled=false) for ${lpparam.packageName}")
+        } else if (webviewConfig.canvasNoiseSeed.isEmpty()) {
+            log("install: Canvas noise seed empty for ${lpparam.packageName}, noise disabled")
+        } else if (canvasNoiseSeedLong == null) {
+            // Task 11.3 error path — seed present but not a valid u64.
+            log("install: Canvas noise seed '${webviewConfig.canvasNoiseSeed}' is not a valid u64 for ${lpparam.packageName}, falling back to JS backend with string hash")
+        } else if (useRustBackend) {
+            // Task 11.2 scaffold — see rationale above. We do *not* attempt
+            // the full JavascriptInterface round-trip yet; keep JS active.
+            log(
+                "install: Canvas backend 'rust_xoshiro' requested for " +
+                        "${lpparam.packageName} (seed=$canvasNoiseSeedLong), but the " +
+                        "WebView→JNI bridge is not yet wired (Task 11.4 TODO). " +
+                        "Falling back to JS xorshift backend. " +
+                        "CanvasNoiseBridge placeholder: ${CanvasNoiseBridge::class.java.name}"
+            )
+        } else {
+            log("install: Canvas backend 'js_xorshift' active for ${lpparam.packageName} (seed=${webviewConfig.canvasNoiseSeed})")
         }
 
         // Build the defense JavaScript once (immutable for this process lifetime)
@@ -1010,6 +1081,44 @@ _dp(Navigator.prototype,'getBattery',{value:function(){return Promise.resolve(_b
             .replace("\r", "\\r")
             .replace("\u0000", "")
             .replace("</script>", "<\\/script>")
+    }
+
+    // ========================================================================
+    // Canvas noise seed parsing (Task 11.3)
+    // ========================================================================
+
+    /**
+     * Parse `canvas_noise_seed` string from
+     * [ConfigBridge.WebViewMaskConfig] into a 64-bit Long whose bit pattern
+     * matches the Rust FFI `u64` parameter.
+     *
+     * Accepts:
+     * - Decimal u64 string (e.g. `"18446744073709551615"`) — the canonical
+     *   format produced by Tiger_App's
+     *   `CanvasNoiseSeedDerivation.deriveCanvasNoiseSeed(profileId)` (Task 10.1).
+     *   Values above `Long.MAX_VALUE` are accepted and bit-preserved via
+     *   `toULong().toLong()`.
+     * - Empty string → `null` (fall back to JS backend, semantically
+     *   equivalent to "noise disabled" per Req 6 AC 7).
+     * - Unparseable → `null` (caller logs and falls back to JS backend).
+     *
+     * This matches the contract used by the `rust_xoshiro` backend in
+     * `design.md` §3.6 and the FFI declaration in
+     * `CanvasNoiseBridge.apply(seed: Long, pixels: ByteArray)`.
+     *
+     * @param seedStr the raw `canvasNoiseSeed` string from the Profile
+     * @return the parsed 64-bit seed, or `null` when it cannot be used
+     */
+    private fun parseCanvasNoiseSeed(seedStr: String): Long? {
+        if (seedStr.isEmpty()) return null
+        return try {
+            // `toULong()` accepts the full u64 domain [0, 2^64 - 1];
+            // `.toLong()` reinterprets the bit pattern without losing
+            // information, matching how the Rust FFI does `jlong as u64`.
+            seedStr.toULong().toLong()
+        } catch (_: NumberFormatException) {
+            null
+        }
     }
 
     // ========================================================================
